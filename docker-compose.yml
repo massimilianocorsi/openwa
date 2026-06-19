@@ -1,0 +1,56 @@
+services:
+
+  # ── WhatsApp Gateway ────────────────────────────────────────────────────────
+  whatsapp-gateway:
+    build: .
+    image: localhost:32000/openwa:latest
+    container_name: whatsapp-gateway
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      # URL of the n8n Webhook Trigger node (set after creating the n8n workflow)
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/whatsapp}
+      # Optional: protect the REST API with basic auth
+      API_USER: ${API_USER:-admin}
+      API_PASS: ${API_PASS:-changeme}
+      SESSION_DATA_PATH: /app/.wa-session
+      PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+    volumes:
+      # Persist WhatsApp session so you don't need to re-scan the QR on restart
+      - wa_session:/app/.wa-session
+    networks:
+      - n8n-net
+    # Required for Chromium inside Docker
+    security_opt:
+      - seccomp:unconfined
+    shm_size: 512mb
+
+  # ── n8n ─────────────────────────────────────────────────────────────────────
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: ${N8N_USER:-admin}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_PASS:-changeme}
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - n8n-net
+
+volumes:
+  wa_session:
+  n8n_data:
+
+networks:
+  n8n-net:
+    driver: bridge
