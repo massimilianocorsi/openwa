@@ -101,22 +101,19 @@ async function forwardToN8n(message) {
 // -------------------------------------------------------
 async function startWhatsApp() {
   const sessionDataPath = process.env.SESSION_DATA_PATH || './.wa-session';
+  const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium';
 
   await create({
     sessionId: 'n8n-gateway',
     sessionDataPath,
     headless: true,
-    useChrome: false,
+    useChrome: true,
+    executablePath,
     // Chromium flags for running inside Docker
     chromiumArgs: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage',
-      '--disable-accelerated-2d-canvas',
-      '--no-first-run',
-      '--no-zygote',
-      '--single-process',
-      '--disable-gpu',
+      '--disable-dev-shm-usage'
     ],
     // Print QR code in terminal for first login
     qrTimeout: 0,
@@ -153,6 +150,10 @@ app.listen(PORT, () => {
 });
 
 startWhatsApp().catch((err) => {
-  console.error('Failed to start WhatsApp:', err);
-  process.exit(1);
+  console.error('Failed to start WhatsApp:', err.message || err);
+  setTimeout(() => {
+    startWhatsApp().catch((retryErr) => {
+      console.error('Retry failed:', retryErr.message || retryErr);
+    });
+  }, 15000);
 });
